@@ -1,0 +1,120 @@
+# Continuous integration for a group project.
+#
+# Copy this file into your own repository as .github/workflows/ci.yml.
+# It runs on every push to main and every pull request. In lab 12 you
+# write the steps of the "test" job; the "build" job builds a debug APK
+# so you know the app still compiles for a device.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Analyse and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+
+      - run: flutter --version
+      - run: flutter pub get
+
+      # 1. Check that committed generated files are up to date.
+      - name: Check generated files
+        run: |
+          dart run build_runner build --delete-conflicting-outputs
+          if ! git diff --exit-code -- '*.g.dart' '*.freezed.dart'; then
+            echo "::error::Generated files are out of date. Run 'dart run build_runner build --delete-conflicting-outputs' and commit the generated files."
+            exit 1
+          fi
+
+      # 2. Check formatting of files written by people.
+      - name: Check formatting
+        run: |
+          git ls-files '*.dart' | grep -v -E '\.(g|freezed)\.dart$' | xargs -r dart format --output=none --set-exit-if-changed
+
+      # 3. Analyse, treating infos as errors.
+      - name: Analyse
+        run: flutter analyze --fatal-infos
+
+      # 4. Run tests with coverage, skipping golden tests.
+      - name: Install lcov
+        run: sudo apt-get update && sudo apt-get install -y lcov
+
+      - name: Test with coverage
+        run: bash tool/coverage.sh -x golden
+
+      # 5. Check line coverage, excluding generated files.
+      - name: Check coverage
+        run: |
+          percent=$(awk -F: '/^LF:/ { found += $2 } /^LH:/ { hit += $2 }
+            END {
+              if (found == 0) {
+                print "0.0"
+              } else {
+                printf "%.1f", 100 * hit / found
+              }
+            }' coverage/lcov.filtered.info)
+
+          echo "Line coverage: $percent%"
+
+          awk -v p="$percent" 'BEGIN { exit (p >= 60) ? 0 : 1 }' || {
+            echo "::error::Coverage $percent% is below the required 60%"
+            exit 1
+          }
+
+      # 6. Keep the coverage report as an artifact.
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage/lcov.filtered.info
+          if-no-files-found: ignore
+
+  build:
+    name: Build a debug APK
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.7
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+
+# Not run here, because it needs an emulator and takes minutes:
+#
+#   integration:
+#     runs-on: macos-latest          # hardware acceleration for the emulator
+#     steps:
+#       - uses: reactivecircus/android-emulator-runner@v2
+#         with:
+#           api-level: 34
+#           script: flutter test integration_test
+#
+# Add it once your project's integration tests are stable, or run it
+# nightly with `on: schedule` instead of on every push.
