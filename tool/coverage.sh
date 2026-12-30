@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 flutter test --coverage "$@"
 if command -v lcov >/dev/null; then
   # Generated files are not our code; drop them from the report.
-  lcov --remove coverage/lcov.info '*.g.dart' '*.freezed.dart' -o coverage/lcov.filtered.info --quiet
+  lcov --remove coverage/lcov.info '*.g.dart' '*.freezed.dart' -o coverage/lcov.filtered.info --quiet --ignore-errors unused
   lcov --list coverage/lcov.filtered.info
   if command -v genhtml >/dev/null; then
     genhtml coverage/lcov.filtered.info -o coverage/html --quiet
