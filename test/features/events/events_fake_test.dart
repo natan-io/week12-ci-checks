@@ -40,8 +40,7 @@ class CountingEventsRepository implements EventsRepository {
   }
 
   @override
-  Future<void> delete(String id) async =>
-      events.removeWhere((e) => e.id == id);
+  Future<void> delete(String id) async => events.removeWhere((e) => e.id == id);
 }
 
 void main() {
@@ -69,11 +68,13 @@ void main() {
     );
   });
 
-  test('eventProvider finds an event by id, and null for an unknown id',
-      () async {
-    expect(await container.read(eventProvider('e2').future), second);
-    expect(await container.read(eventProvider('missing').future), isNull);
-  });
+  test(
+    'eventProvider finds an event by id, and null for an unknown id',
+    () async {
+      expect(await container.read(eventProvider('e2').future), second);
+      expect(await container.read(eventProvider('missing').future), isNull);
+    },
+  );
 
   test('eventsProvider gives the events and asks the fake once', () async {
     expect(await container.read(eventsProvider.future), [first, second]);
