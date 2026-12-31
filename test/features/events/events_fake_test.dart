@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:campus_companion/features/events/data/events_providers.dart';
 import 'package:campus_companion/features/events/data/events_repository.dart';
 import 'package:campus_companion/features/events/domain/event.dart';
