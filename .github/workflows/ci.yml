@@ -71,7 +71,7 @@ jobs:
           echo "Line coverage: $percent%"
 
           awk -v p="$percent" 'BEGIN { exit (p >= 99) ? 0 : 1 }' || {
-  echo "::error::Coverage $percent% is below the required 99%"
+            echo "::error::Coverage $percent% is below the required 99%"
             exit 1
           }
 
