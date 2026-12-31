@@ -13,7 +13,7 @@ class CountingEventsRepository implements EventsRepository {
   CountingEventsRepository(List<Event> events) : events = [...events];
 
   final List<Event> events;
-  int fetchAllCalls = 0;
+    int fetchAllCalls = 0;
 
   @override
   Future<List<Event>> fetchAll() async {
